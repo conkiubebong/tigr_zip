@@ -551,14 +551,15 @@ class Extractor:
         h: int = sys_create(t)
         if h == -1:
             raise ValueError("zip: cannot create " + t)
-        while not r.done:
-            piece: list[int] = r.read()
-            if len(piece) > 0:
-                if not sys_write(h, piece):
-                    sys_close(h)
-                    raise ValueError("zip: write error on " + t)
-                self.bytes_written += len(piece)
-        sys_close(h)
+        try:
+            while not r.done:
+                piece: list[int] = r.read()
+                if len(piece) > 0:
+                    if not sys_write(h, piece):
+                        raise ValueError("zip: write error on " + t)
+                    self.bytes_written += len(piece)
+        finally:
+            sys_close(h)
         self.files += 1
 
 
@@ -566,9 +567,11 @@ def extract_zip(path: str, dest: str) -> Extractor:
     """Extract the archive at `path` below `dest` with strict zip-slip checks; returns the Extractor with its counters."""
     zf: ZipFile = ZipFile(path)
     x: Extractor = Extractor(dest, True)
-    x.extract_all(zf)
-    zf.close()
-    return x
+    try:
+        x.extract_all(zf)
+        return x
+    finally:
+        zf.close()
 
 
 class ZipFileWriter:

@@ -1,0 +1,30 @@
+"""Extraction failures must release both output and archive handles."""
+
+import fs
+from zip_file import ZipFileWriter, extract_zip
+
+def main() -> None:
+    writer: ZipFileWriter = ZipFileWriter("cleanup.zip", False, -1)
+    writer.add_bytes("file.txt", [123, 124, 125, 126], 0, 1700000000, 0)
+    writer.close("")
+    data: list[int] = fs.read_bytes("cleanup.zip")
+    changed: bool = False
+    for i in range(len(data) - 3):
+        if data[i] == 123 and data[i + 1] == 124 and data[i + 2] == 125 and data[i + 3] == 126:
+            data[i] = 122
+            changed = True
+            break
+    assert changed
+    fs.write_bytes("cleanup.zip", data)
+    failed: bool = False
+    try:
+        extract_zip("cleanup.zip", "unpacked")
+    except ValueError:
+        failed = True
+    assert failed
+    # On Windows a leaked write or read handle denies one of these removals.
+    fs.remove("unpacked/file.txt")
+    fs.remove("cleanup.zip")
+    print("Failed extraction released both handles")
+
+main()
