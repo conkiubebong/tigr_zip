@@ -613,23 +613,23 @@ class ZipFileWriter:
         h: int = sys_open_read(source)
         if h == -1:
             raise ValueError("zip: cannot open " + source)
-        total: int = sys_size(h)
-        big: bool = total >= 4294967295
-        self._put(self.zw.begin_file(name, method, mtime, mode, big))
-        pos: int = 0
-        while pos < total:
-            n: int = total - pos
-            if n > 65536:
-                n = 65536
-            piece: list[int] = sys_read_at(h, pos, n)
-            if len(piece) != n:
-                sys_close(h)
-                raise ValueError("zip: read error on " + source)
-            self._put(self.zw.write(piece))
-            pos += n
-        sys_close(h)
-        self._put(self.zw.end_file())
-
+        try:
+            total: int = sys_size(h)
+            if total < 0:
+                raise ValueError("zip: cannot read the size of " + source)
+            big: bool = total >= 4294967295
+            self._put(self.zw.begin_file(name, method, mtime, mode, big))
+            pos: int = 0
+            while pos < total:
+                n: int = min(65536, total - pos)
+                piece: list[int] = sys_read_at(h, pos, n)
+                if len(piece) != n:
+                    raise ValueError("zip: read error on " + source)
+                self._put(self.zw.write(piece))
+                pos += n
+            self._put(self.zw.end_file())
+        finally:
+            sys_close(h)
     def begin_file(self, name: str, method: int, mtime: int, mode: int, large: bool) -> None:
         """Start a streaming entry (data descriptor); feed it with `write` and end it with `end_file`."""
         self._put(self.zw.begin_file(name, method, mtime, mode, large))
@@ -642,9 +642,16 @@ class ZipFileWriter:
         """Finish the open streaming entry."""
         self._put(self.zw.end_file())
 
-    def close(self, comment: str) -> None:
-        """Write the central directory and close the file."""
+    def abort(self) -> None:
+        """Release the output handle without writing a central directory."""
         if not self.closed:
-            self._put(self.zw.finish(comment))
-            sys_close(self.handle)
             self.closed = True
+            sys_close(self.handle)
+
+    def close(self, comment: str) -> None:
+        """Write the central directory and close the file, even on failure."""
+        if not self.closed:
+            try:
+                self._put(self.zw.finish(comment))
+            finally:
+                self.abort()

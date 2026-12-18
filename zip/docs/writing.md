@@ -88,3 +88,6 @@ main()
 ```
 
 `add_path` reads the source 64 KiB at a time, never holding it whole, and switches to ZIP64 by itself for a file of 4 GiB or more. `close` writes the central directory and closes the file.
+
+
+ZipFileWriter.abort() releases an incomplete archive's output handle without writing a central directory. The caller can then remove the incomplete output.
