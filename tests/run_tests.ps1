@@ -12,6 +12,11 @@
 #                           byte-identical to the Windows ones and the Linux reader must match Go and Rust
 param([string]$Daomai = $(if ($env:DAOMAI) { $env:DAOMAI } else { 'daomai' }), [switch]$NoLinux, [switch]$NoRust)
 $ErrorActionPreference = 'Continue'
+if (-not $NoLinux) {
+    $wslReady = $false
+    try { & wsl.exe -e true *> $null; $wslReady = ($LASTEXITCODE -eq 0) } catch { }
+    if (-not $wslReady) { $NoLinux = $true; Write-Host 'WSL distribution not available: Linux steps skipped' }
+}
 $root = Split-Path -Parent $PSScriptRoot
 $parent = Split-Path $root -Parent
 $tmp = Join-Path ([IO.Path]::GetTempPath()) ('tigr_zip-tests-' + [Guid]::NewGuid().ToString('N'))
