@@ -15,4 +15,4 @@ jobs:
   module:
     uses: conkiubebong/Tigr/.github/workflows/module-release.yml@main
     with:
-      daomai-release: v0.2.37
+      daomai-release: v0.2.68
